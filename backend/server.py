@@ -18,10 +18,10 @@ ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
 
 try:  # launched as `backend.server` (the default)
-    from backend.clerk_auth import clerk_router, require_user
+    from backend.auth import auth_router, init_auth, require_user
     from backend import engine, sandbox, diffs, runtime
 except ModuleNotFoundError:  # launched from inside backend/ as `server`
-    from clerk_auth import clerk_router, require_user
+    from auth import auth_router, init_auth, require_user
     import engine
     import sandbox
     import diffs
@@ -31,8 +31,13 @@ client = AsyncIOMotorClient(os.environ["MONGO_URL"])
 db = client[os.environ["DB_NAME"]]
 logger = logging.getLogger("foundryai")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+init_auth(db)
 
 INDEXES: dict[str, list[IndexModel]] = {
+    "users": [
+        IndexModel([("id", ASCENDING)], name="id", unique=True),
+        IndexModel([("email", ASCENDING)], name="email", unique=True),
+    ],
     "projects": [
         IndexModel([("id", ASCENDING)], name="id", unique=True),
         IndexModel([("user_id", ASCENDING), ("updated_at", DESCENDING)], name="user_updated"),
@@ -511,12 +516,12 @@ async def runtime_proxy(token: str, path: str, request: Request):
 
 
 app.include_router(api)
-app.include_router(clerk_router)
+app.include_router(auth_router)
 
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","),
+    allow_origins=[o.strip() for o in os.environ.get("CORS_ORIGINS", "http://localhost:3000,http://localhost:3001").split(",") if o.strip()],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -540,17 +545,20 @@ async def startup():
     for private in ("/var/log/supervisor", "/etc/supervisor", str(ROOT_DIR.parent / "memory")):
         with suppress(OSError):
             os.chmod(private, 0o700)
-    await db.test_runs.update_many({"status": "running"}, {"$set": {
-        "status": "error", "phase": None, "note": "Interrupted by a server restart. Run the tests again."}})
-    # Work interrupted by a restart cannot continue; mark it so the user can retry.
-    async for p in db.projects.find({"busy": True}, {"_id": 0, "id": 1, "stage_status": 1, "status": 1}):
-        ss = {k: ("failed" if v == "running" else v) for k, v in p["stage_status"].items()}
-        status = "failed" if ss != p["stage_status"] else p["status"]
-        await db.projects.update_one({"id": p["id"]}, {"$set": {
-            "busy": False, "stage_status": ss, "status": status,
-            "error": "Interrupted by a server restart. Retry to continue." if status == "failed" else None}})
-    await db.messages.update_many({"status": "streaming"}, {"$set": {
-        "status": "error", "content": "Interrupted by a server restart. Please send again."}})
+    try:
+        await db.test_runs.update_many({"status": "running"}, {"$set": {
+            "status": "error", "phase": None, "note": "Interrupted by a server restart. Run the tests again."}})
+        # Work interrupted by a restart cannot continue; mark it so the user can retry.
+        async for p in db.projects.find({"busy": True}, {"_id": 0, "id": 1, "stage_status": 1, "status": 1}):
+            ss = {k: ("failed" if v == "running" else v) for k, v in p["stage_status"].items()}
+            status = "failed" if ss != p["stage_status"] else p["status"]
+            await db.projects.update_one({"id": p["id"]}, {"$set": {
+                "busy": False, "stage_status": ss, "status": status,
+                "error": "Interrupted by a server restart. Retry to continue." if status == "failed" else None}})
+        await db.messages.update_many({"status": "streaming"}, {"$set": {
+            "status": "error", "content": "Interrupted by a server restart. Please send again."}})
+    except Exception as exc:
+        logger.error("startup cleanup failed: %s", exc)
 
 
 @app.on_event("shutdown")
