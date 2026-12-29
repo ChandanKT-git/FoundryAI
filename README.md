@@ -10,12 +10,12 @@ An autonomous AI software engineering platform that transforms natural-language 
 - **Sandboxed Live Preview & Backend Runtime**: Renders `preview.html` in a sandboxed iframe (with Mock/Live API toggle) and launches generated FastAPI backends over private Unix sockets as unprivileged UIDs with `seccomp` network isolation and resource limits.
 - **Sandboxed Test Runner & Auto-Fix Loop**: Executes generated `pytest` and `node:test` suites inside the isolated sandbox and can iteratively auto-fix failing tests across new project versions.
 - **Version History & Line Diffs**: Snapshots every build, chat edit, fix, and restore; supports side-by-side version diffs and one-click rollback.
-- **Authentication & Project Isolation**: Clerk authentication (`@clerk/react` + PyJWT JWKS verification) with per-user project ownership and atomic busy locks.
+- **Authentication & Project Isolation**: Native email/password authentication (bcrypt hashes + HS256 JWT in HttpOnly cookies) with per-user project ownership and atomic busy locks.
 
 ## Tech Stack
 
-- **Backend**: Python, FastAPI, Motor (async MongoDB), LiteLLM, PyJWT, `pyseccomp`, `uvicorn`
-- **Frontend**: React 19, Tailwind CSS, shadcn/ui (Radix UI), CRACO, Prism (`prism-react-renderer`), JSZip, Clerk React
+- **Backend**: Python, FastAPI, Motor (async MongoDB), LiteLLM, PyJWT, bcrypt, `pyseccomp`, `uvicorn`
+- **Frontend**: React 19, Tailwind CSS, shadcn/ui (Radix UI), CRACO, Prism (`prism-react-renderer`), JSZip
 
 ## Project Structure
 
@@ -27,15 +27,14 @@ An autonomous AI software engineering platform that transforms natural-language 
 │   ├── sandbox.py         # Isolated pytest / node:test runner & JUnit parser
 │   ├── sandbox_launch.py  # Unprivileged UID, rlimits, and seccomp syscall filter
 │   ├── runtime.py         # Unix-socket FastAPI runtime manager & HTTP proxy
-│   ├── clerk_auth.py      # Clerk config, production proxy, and JWKS token verification
+│   ├── auth.py            # Native email/password auth: MongoDB users, bcrypt, JWT cookies
 │   ├── diffs.py           # Unified file diff builder
-│   └── tests/             # API, diff, sandbox, and runtime pytest suites
-├── frontend/
-│   ├── public/            # Static HTML template
-│   └── src/
-│       ├── pages/         # Landing, AuthShell, Dashboard, Workspace
-│       └── components/    # Workspace panes, live preview, diff dialog, UI primitives
-└── tests/                 # Clerk test token helper
+│   └── tests/             # Auth, API, diff, sandbox, and runtime pytest suites
+└── frontend/
+    ├── public/            # Static HTML template
+    └── src/
+        ├── pages/         # Landing, AuthShell, SignIn, SignUp, Dashboard, Workspace
+        └── components/    # Auth provider/menu, workspace panes, live preview, diff dialog, UI primitives
 ```
 
 ## Getting Started
@@ -45,7 +44,7 @@ An autonomous AI software engineering platform that transforms natural-language 
 - Python 3.11+
 - Node.js 20+ & Yarn
 - MongoDB running locally or remotely
-- A [Clerk](https://clerk.com/) application and API keys for your chosen LLM providers
+- API keys for your chosen LLM providers
 
 ### 1. Configure Environment Variables
 
@@ -55,6 +54,14 @@ Copy the example env files and fill in your credentials:
 cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 ```
+
+Generate a strong `AUTH_SECRET_KEY` for `backend/.env`:
+
+```bash
+python3 -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+Set `CORS_ORIGINS` in `backend/.env` to the frontend origin(s) you use (explicit origins are required because auth cookies are sent with credentials).
 
 ### 2. Run the Backend
 

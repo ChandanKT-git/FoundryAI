@@ -92,7 +92,7 @@
       ]
     },
     "auth_pages": {
-      "clerk_styled_card": "Dark obsidian glassmorphism card (`bg-slate-900/90 border border-slate-800 backdrop-blur-md rounded-xl p-8 shadow-2xl`) for Sign-In and Sign-Up flows"
+      "auth_card": "Dark obsidian glassmorphism card (`bg-slate-900/90 border border-slate-800 backdrop-blur-md rounded-xl p-8 shadow-2xl`) for Sign-In and Sign-Up flows"
     },
     "projects_dashboard": {
       "elements": [
