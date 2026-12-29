@@ -1,5 +1,4 @@
 import os
-import subprocess
 from pathlib import Path
 import pytest
 import requests
@@ -11,18 +10,22 @@ BASE_URL = (os.environ.get("REACT_APP_BACKEND_URL") or "http://localhost:8000").
 SAMPLE_PID = "21b2a60b-be4c-490b-83d5-fe54f3822298"
 
 
-def _token(email):
-    return subprocess.check_output(["python3", str(ROOT_DIR / "tests" / "clerk_token.py"), email], text=True).strip()
+def _token(email: str, password: str = "TestPassword123!") -> str:
+    r = requests.post(f"{BASE_URL}/api/auth/register", json={"email": email, "password": password, "name": email.split("@")[0]})
+    if r.status_code == 409:
+        r = requests.post(f"{BASE_URL}/api/auth/login", json={"email": email, "password": password})
+    r.raise_for_status()
+    return r.json()["access_token"]
 
 
 @pytest.fixture(scope="session")
 def token_a():
-    return _token("forge.a+clerk_test@example.com")
+    return _token("forge.a@example.com")
 
 
 @pytest.fixture(scope="session")
 def token_b():
-    return _token("forge.b+clerk_test@example.com")
+    return _token("forge.b@example.com")
 
 
 @pytest.fixture

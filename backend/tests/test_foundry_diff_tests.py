@@ -127,7 +127,7 @@ def test_env_unreadable():
 
 def test_no_secrets_in_env():
     keys = " ".join(os.environ)
-    assert "MONGO" not in keys and "CLERK" not in keys and "KEY" not in keys
+    assert "MONGO" not in keys and "AUTH_SECRET" not in keys and "KEY" not in keys
 
 def test_proc1_environ_unreadable():
     with pytest.raises(PermissionError):

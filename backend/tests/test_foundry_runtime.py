@@ -248,7 +248,7 @@ class TestSandboxSafety:
         assert d["uid"] >= 61000
         assert not any(
             k in d["env_keys"]
-            for k in ("MONGO_URL", "CLERK_SECRET_KEY", "DB_NAME", "LLM_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY")
+            for k in ("MONGO_URL", "AUTH_SECRET_KEY", "DB_NAME", "LLM_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY")
         )
         assert d["db_url"].startswith("sqlite:///")
 

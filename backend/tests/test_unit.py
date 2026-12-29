@@ -1,4 +1,4 @@
-"""Standalone unit tests for core FoundryAI modules (no DB, Clerk, or live LLM required)."""
+"""Standalone unit tests for core FoundryAI modules (no DB or live LLM required)."""
 import asyncio
 import sys
 from pathlib import Path
