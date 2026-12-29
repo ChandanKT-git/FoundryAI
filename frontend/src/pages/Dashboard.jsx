@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { UserButton } from "@clerk/react";
+import { UserMenu } from "@/components/auth/UserMenu";
 import { toast } from "sonner";
 import { Plus, Search, Trash2, FileCode2 } from "lucide-react";
 import { Logo } from "@/components/foundry/Logo";
@@ -61,7 +61,7 @@ export default function Dashboard() {
       <header className="border-b border-[#1F2937] bg-[#0D131F]">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-5 sm:px-8">
           <Logo to="/dashboard" small />
-          <div data-testid="user-menu"><UserButton /></div>
+          <div data-testid="user-menu"><UserMenu /></div>
         </div>
       </header>
       <main className="mx-auto max-w-7xl px-5 py-10 sm:px-8 lg:py-14">

@@ -1,20 +1,22 @@
 import { useMemo } from "react";
 import axios from "axios";
-import { useAuth } from "@clerk/react";
+import { useAuth } from "@/components/auth/AuthProvider";
 
 export const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 export function useApi() {
-  const { getToken } = useAuth();
+  const { clearSession } = useAuth();
   return useMemo(() => {
-    const inst = axios.create({ baseURL: API });
-    inst.interceptors.request.use(async (c) => {
-      const t = await getToken();
-      if (t) c.headers.Authorization = `Bearer ${t}`;
-      return c;
-    });
+    const inst = axios.create({ baseURL: API, withCredentials: true });
+    inst.interceptors.response.use(
+      (res) => res,
+      (err) => {
+        if (err?.response?.status === 401) clearSession();
+        return Promise.reject(err);
+      }
+    );
     return inst;
-  }, [getToken]);
+  }, [clearSession]);
 }
 
 export const errMsg = (e) => e?.response?.data?.detail || e?.message || "Something went wrong";
